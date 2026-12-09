@@ -23,9 +23,6 @@ chaquopy {
             install 'uvicorn==0.34.2'
             install 'httpx==0.28.1'
             install 'tzdata'
-            install 'numpy==1.26.2'
-            install 'pandas==2.1.3'
-            install 'tradingview-screener==3.2.2'
         }
     }
 }
