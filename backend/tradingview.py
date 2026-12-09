@@ -17,7 +17,41 @@ try:
     from tradingview_screener import Query, Column
     AVAILABLE = True
 except Exception:  # pragma: no cover
-    AVAILABLE = False
+    import httpx
+    AVAILABLE = True
+
+    class Column:
+        def __init__(self, name): self.name = name
+        def __eq__(self, value): return {"left": self.name, "operation": "equal", "right": value}
+        def __ge__(self, value): return {"left": self.name, "operation": "egreater", "right": value}
+        def isin(self, values): return {"left": self.name, "operation": "in_range", "right": values}
+
+    class Records:
+        def __init__(self, rows): self.rows = rows
+        def to_dict(self, orient): return self.rows
+
+    class Query:
+        def __init__(self):
+            self.market = "india"
+            self.payload = {"symbols": {"query": {"types": []}, "tickers": []}, "options": {"lang": "en"}, "range": [0, 50]}
+        def set_markets(self, market):
+            self.market = market
+            self.payload["markets"] = [market]
+            return self
+        def select(self, *cols): self.payload["columns"] = list(cols); return self
+        def where(self, *filters): self.payload["filter"] = list(filters); return self
+        def order_by(self, field, ascending=True):
+            self.payload["sort"] = {"sortBy": field, "sortOrder": "asc" if ascending else "desc"}
+            return self
+        def limit(self, n): self.payload["range"] = [0, n]; return self
+        def get_scanner_data(self):
+            response = httpx.post(f"https://scanner.tradingview.com/{self.market}/scan", json=self.payload, headers={"User-Agent": "Mozilla/5.0", "Origin": "https://www.tradingview.com"}, timeout=30)
+            if response.is_error:
+                raise RuntimeError(f"Scanner HTTP {response.status_code}: {response.text[:500]}")
+            data = response.json()
+            rows = [dict(zip(self.payload["columns"], item["d"]), ticker=item["s"]) for item in data.get("data", [])]
+            return data.get("totalCount", len(rows)), Records(rows)
+
 
 COLUMNS = [
     "name", "description", "close", "change", "volume", "relative_volume_10d_calc",
